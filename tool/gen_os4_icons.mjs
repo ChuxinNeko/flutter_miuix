@@ -5,14 +5,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const source=path.resolve(process.argv.find(x=>x.startsWith('--source='))?.slice(9)||path.join(root,'demo/miuix'));
-const dir=path.join(source,'miuix-icons/src/commonMain/kotlin/top/yukonga/miuix/kmp/icon/os4');
+const dir=path.join(source,'miuix-glass-icons/src/commonMain/kotlin/top/yukonga/miuix/kmp/icon/glass');
 const weights=['Light','Normal','Regular','Medium','Demibold'];
 const icons=[];
 for(const file of fs.readdirSync(dir).filter(f=>f.endsWith('.kt')).sort()) {
   const text=fs.readFileSync(path.join(dir,file),'utf8');
   const name=file.slice(0,-3), variants=[];
   for(const weight of weights) {
-    const begin=text.indexOf('val MiuixIcons.Os4.'+weight+'.'+name+':');
+    const begin=text.indexOf('val MiuixIcons.Glass.'+weight+'.'+name+':');
     const next=text.indexOf('\nval MiuixIcons.',begin+1);
     if(begin<0)throw Error(file+': missing '+weight);
     const body=text.slice(begin,next<0?text.length:next);

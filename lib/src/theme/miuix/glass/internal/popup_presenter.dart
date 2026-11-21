@@ -84,6 +84,7 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
     ..addListener(_repaint);
   LocalHistoryEntry? _history;
   Rect? _openingAnchorBounds;
+  Rect? _openingValueAnchorBounds;
   FocusNode? _previousFocus;
   bool _present = false,
       _removingHistory = false,
@@ -94,7 +95,16 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
   bool get _hideAnchor =>
       widget.motion == MiuixGlassPopupMotion.transform ||
       widget.motion == MiuixGlassPopupMotion.dropdown;
+  void _publishBackProgress(double value) {
+    if (widget.motion == MiuixGlassPopupMotion.secondary) {
+      widget.materialAnchor?.secondaryBackProgress = value;
+    } else if (widget.motion == MiuixGlassPopupMotion.dropdown) {
+      widget.anchor?.dropdownBackProgress = value;
+    }
+  }
+
   void _repaint() {
+    _publishBackProgress(_back.value.clamp(0.0, 1.0));
     if (mounted) setState(() {});
   }
 
@@ -171,6 +181,10 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
     _dismissRequested = false;
     if (show) {
       _openingAnchorBounds = widget.anchorBounds ?? widget.anchor?.bounds;
+      _openingValueAnchorBounds = widget.anchor?.valueBounds;
+      if (widget.motion == MiuixGlassPopupMotion.transform) {
+        widget.anchor?.popupVisuals = widget.visuals;
+      }
       if (!_present) {
         _previousFocus = FocusManager.instance.primaryFocus;
         _portal.show();
@@ -254,6 +268,11 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
     _portal.hide();
     _present = false;
     _active.remove(this);
+    _publishBackProgress(0);
+    if (widget.motion == MiuixGlassPopupMotion.transform &&
+        widget.anchor?.popupVisuals == widget.visuals) {
+      widget.anchor?.popupVisuals = null;
+    }
     if (_hideAnchor) widget.anchor?.contentHidden = false;
     if (wasTop && (_previousFocus?.context?.mounted ?? false)) {
       _previousFocus?.requestFocus();
@@ -314,9 +333,23 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
     _active.remove(this);
     if (_hideAnchor && widget.anchor != null) {
       final anchor = widget.anchor!;
+      final published = widget.motion == MiuixGlassPopupMotion.transform
+          ? widget.visuals
+          : null;
       // 不在父级销毁过程中通知锚点；所属按钮也将随路由一同卸载。
       WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (published != null && anchor.popupVisuals == published) {
+          anchor.popupVisuals = null;
+        }
+        anchor.dropdownBackProgress = 0;
         anchor.contentHidden = false;
+      });
+    }
+    if (widget.motion == MiuixGlassPopupMotion.secondary &&
+        widget.materialAnchor != null) {
+      final anchor = widget.materialAnchor!;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        anchor.secondaryBackProgress = 0;
       });
     }
     for (final c in _controllers) {
@@ -328,7 +361,12 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
   Widget _overlay(BuildContext context) {
     final c = MiuixTheme.of(context).colors,
         dark = c.background.computeLuminance() < .5;
-    final kind = widget.motion, v = widget.visuals;
+    final kind = widget.motion;
+    final isTransform = kind == MiuixGlassPopupMotion.transform,
+        isSecondary = kind == MiuixGlassPopupMotion.secondary;
+    final v = isSecondary
+        ? (widget.materialAnchor?.popupVisuals ?? widget.visuals)
+        : widget.visuals;
     final source = (widget.materialAnchor ?? widget.anchor)?.surface;
     final dpr = MediaQuery.devicePixelRatioOf(context),
         viewPadding = MediaQuery.viewPaddingOf(context),
@@ -337,12 +375,9 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
     final fade = _fade.value.clamp(0.0, 1.0) * back,
         content = _content.value.clamp(0.0, 1.0) * back;
     final icon = _icon.value.clamp(0.0, 1.0) * back;
-    final isTransform = kind == MiuixGlassPopupMotion.transform,
-        isSecondary = kind == MiuixGlassPopupMotion.secondary;
     final scrim = kind == MiuixGlassPopupMotion.dialog
         ? (widget.scrimAlpha ?? (dark ? .6 : .3)) * fade
         : 0.0;
-    final inherited = source != null && (isTransform || isSecondary);
     final radius = switch (kind) {
       MiuixGlassPopupMotion.transform => ui.lerpDouble(
         (_openingAnchorBounds?.shortestSide ?? 48) / 2,
@@ -359,7 +394,17 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
             progress <= MiuixGlassMotion.arcVisibleFraction
         ? 0.0
         : isTransform
-        ? ui.lerpDouble(source?.alpha ?? 1, 1, icon)!.clamp(0.0, 1.0)
+        ? (v.alpha *
+                  (source != null
+                      ? (source.floating || source.alpha > 0
+                            ? ui.lerpDouble(
+                                v.alpha > 0 ? source.alpha / v.alpha : 0,
+                                1,
+                                progress.clamp(0.0, 1.0),
+                              )!
+                            : icon)
+                      : 1.0))
+              .clamp(0.0, 1.0)
         : (kind == MiuixGlassPopupMotion.dropdown ||
                   kind == MiuixGlassPopupMotion.dialog
               ? fade
@@ -459,6 +504,10 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
                     sizing: widget.sizing,
                     anchor: widget.anchor,
                     anchorBounds: widget.anchorBounds ?? _openingAnchorBounds,
+                    valueAnchorBounds: kind == MiuixGlassPopupMotion.dropdown
+                        ? (widget.anchor?.valueBounds ??
+                              _openingValueAnchorBounds)
+                        : null,
                     progress: progress,
                     positionProgress: position,
                     cornerRadius: widget.cornerRadius,
@@ -486,35 +535,15 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
                     },
                     panel: Opacity(
                       opacity: panelAlpha,
-                      child: MiuixGlassPanel(
-                        backdrop: inherited
-                            ? (isTransform
-                                  ? source.backdrop
-                                  : (widget.backdrop ?? source.backdrop))
-                            : widget.backdrop,
-                        style: inherited ? source.style : v.style,
-                        material: inherited
-                            ? source.material
-                            : (kind == MiuixGlassPopupMotion.dialog
-                                  ? v.material
-                                  : (v.material ??
-                                        MiuixGlassMaterials.popupViewGlass(
-                                          dark,
-                                        ))),
-                        underlayMaterial: inherited ? source.underlay : null,
+                      child: _buildPanel(
+                        dark: dark,
+                        kind: kind,
+                        visuals: v,
+                        source: source,
                         shape: MiuixGlassShape(
                           cornerRadius: math.max(0, radius),
                         ),
-                        alpha: v.alpha,
-                        stroke: !v.showStroke
-                            ? null
-                            : inherited
-                            ? source.stroke
-                            : (v.stroke ?? MiuixGlassStrokes.forTheme(dark)),
-                        shadow: v.shadow,
-                        fill: inherited ? source.fill : v.containerColor,
-                        shading: kind == MiuixGlassPopupMotion.dialog,
-                        child: const SizedBox.expand(),
+                        materialProgress: progress.clamp(0.0, 1.0),
                       ),
                     ),
                     content: rows,
@@ -526,6 +555,80 @@ class _GlassPopupPresenterState extends State<GlassPopupPresenter>
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildPanel({
+    required bool dark,
+    required MiuixGlassPopupMotion kind,
+    required MiuixGlassPopupVisuals visuals,
+    required MiuixGlassAnchorSurface? source,
+    required MiuixGlassShape shape,
+    required double materialProgress,
+  }) {
+    final isTransform = kind == MiuixGlassPopupMotion.transform;
+    final isSecondary = kind == MiuixGlassPopupMotion.secondary;
+    final menuBackdrop =
+        widget.backdrop ??
+        ((isTransform || isSecondary) ? source?.backdrop : null);
+    final menuMaterial = kind == MiuixGlassPopupMotion.dialog
+        ? visuals.material
+        : (visuals.material ?? MiuixGlassMaterials.popupViewGlass(dark));
+    final menuStroke = !visuals.showStroke
+        ? null
+        : (visuals.stroke ?? MiuixGlassStrokes.small(dark));
+
+    if (isTransform && source != null) {
+      final drawAnchor = materialProgress < 1.0;
+      final drawMenu = materialProgress > 0.0;
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          if (drawAnchor)
+            MiuixGlassPanel(
+              backdrop: source.backdrop,
+              style: source.style,
+              material: source.material,
+              underlayMaterial: source.underlay,
+              shape: shape,
+              alpha: 1,
+              stroke: source.stroke,
+              shadow: drawMenu ? null : visuals.shadow,
+              fill: source.fill,
+              shading: false,
+              child: const SizedBox.expand(),
+            ),
+          if (drawMenu)
+            Opacity(
+              opacity: materialProgress,
+              child: MiuixGlassPanel(
+                backdrop: menuBackdrop,
+                style: visuals.style,
+                material: menuMaterial,
+                shape: shape,
+                alpha: 1,
+                stroke: menuStroke,
+                shadow: visuals.shadow,
+                fill: visuals.containerColor,
+                shading: false,
+                child: const SizedBox.expand(),
+              ),
+            ),
+        ],
+      );
+    }
+
+    return MiuixGlassPanel(
+      backdrop: menuBackdrop,
+      style: visuals.style,
+      material: menuMaterial,
+      shape: shape,
+      alpha: visuals.alpha,
+      stroke: menuStroke,
+      shadow: visuals.shadow,
+      fill: visuals.containerColor,
+      shading: kind == MiuixGlassPopupMotion.dialog,
+      child: const SizedBox.expand(),
     );
   }
 

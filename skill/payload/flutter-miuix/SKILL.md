@@ -123,13 +123,13 @@ OS4 参数与完整接线示例见 [中文](references/110_os4.zh.md) / [English
 
 - **参数名**：Glass 按钮/菜单项用 `onPressed`；导航/标签用 `selectedIndex + onSelect`；
   导航数据是 `items: List<MiuixGlassNavigationItem>`，图标字段接收 Widget，不是旧栏的 `children`。
-- **弹层**：四种 Glass Popup 用 `show`，对话框 `MiuixGlassDialog` 用 `visible`；
+- **弹层**：Glass Popup、`MiuixGlassDialog`（兼容旧 `visible`）与 `MiuixGlassBottomSheet` 均使用 `show`；
   内容都用 `child`，不是旧 OverlayDialog 的 `content`。常驻在树中，退出期间也不卸载。
 - **采样**：`MiuixLayerBackdropCapture` 只包背景；消费同一 backdrop 的玻璃组件放在捕获树外。
   背景尚未就绪或无 backdrop 时为实色回退。普通 `blurred: true` 顶栏无需这套捕获。
 - **状态**：控制器/锚点在 State 中持有并释放；滚动监听器参数是 `behavior:`，顶栏是 `scrollBehavior:`。
   `MiuixExitUntilCollapsedScrollBehavior` 自身没有 `dispose()`，释放自己持有的 `behavior.state`。
-- **边界**：OS4 搜索层仅为示例，不存在公开的 `MiuixGlassSearchBar`；没有 `MiuixGlassBottomSheet`。
+- **边界**：OS4 搜索层仅为示例，不存在公开的 `MiuixGlassSearchBar`。
   不要从 Kotlin 命名猜不存在的 Flutter 类。
 
 ## 组件目录索引
@@ -148,7 +148,7 @@ OS4 参数与完整接线示例见 [中文](references/110_os4.zh.md) / [English
 | 原模糊 / 高光基础 Blur | MiuixTextureBlur, MiuixBackdrop, MiuixLayerBackdrop, MiuixHighlight | `references/80_blur.zh.md` |
 | 图标 Icons | MiuixIcon, MiuixIcons (basic / extended / os4), MiuixIconWeight | `references/90_icons.zh.md` |
 | 颜色空间（高级） Color Spaces | OkLab / OkLch / OkHsv / Hsv 转换 | `references/100_color_spaces.zh.md` |
-| HyperOS 4 / OS4 Glass | 玻璃材质与 12 项 OS4 组件、滚动接线、锚点、弹窗、旧菜单接入 | [references/110_os4.zh.md](references/110_os4.zh.md) / [.en.md](references/110_os4.en.md) |
+| HyperOS 4 / OS4 Glass | 玻璃材质与 16 项 OS4 组件（含底部抽屉、对话框按钮、下拉偏好、级联菜单）、滚动接线、锚点、弹窗、旧菜单接入 | [references/110_os4.zh.md](references/110_os4.zh.md) / [.en.md](references/110_os4.en.md) |
 | 总览 / 安装 | 安装、主题、快速上手、约定 | `references/00_header.zh.md` |
 
 ## 原组件的常见组合范式
@@ -283,7 +283,7 @@ MiuixOverlayDropdownMenu(
 - **可折叠顶栏要接两处**：只给 `MiuixTopAppBar.scrollBehavior` 而不包 `MiuixScrollBehaviorListener`
   （或反之），滚动不会联动折叠。用 `MiuixSmallTopAppBar` 则是静态小标题，不折叠。
 - **弹层为声明式**，不要找 `showMiuixDialog()` 之类的命令式 API——把组件放进树里，
-  在 `onDismissRequest` 里更新状态。原 Overlay 弹层与 Glass Popup 用 `show`，GlassDialog 用 `visible`。
+  在 `onDismissRequest` 里更新状态。原 Overlay 弹层、Glass Popup、`MiuixGlassDialog`（兼容 `visible`）与 `MiuixGlassBottomSheet` 均使用 `show`。
 - **NavigationBar 子项数量**：旧 `MiuixNavigationBar` / `MiuixFloatingNavigationBar` 断言 children 长度 2~5；
   不要把这个断言套到使用 `items` 的 `MiuixGlassNavigationBar`。
 - **content 的 padding 必须自己应用**：`MiuixScaffold.content: (padding) => ...` 里若忘了把 `padding`

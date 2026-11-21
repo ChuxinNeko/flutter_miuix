@@ -22,6 +22,7 @@ class GlassPopupLayout extends MultiChildRenderObjectWidget {
     required this.direction,
     this.anchor,
     this.anchorBounds,
+    this.valueAnchorBounds,
     this.padding = const EdgeInsets.symmetric(vertical: 8),
     this.gap = 0,
     this.interactive = true,
@@ -32,7 +33,7 @@ class GlassPopupLayout extends MultiChildRenderObjectWidget {
   final MiuixGlassPopupMotion motion;
   final MiuixGlassPopupSizing sizing;
   final MiuixGlassPopupAnchor? anchor;
-  final Rect? anchorBounds;
+  final Rect? anchorBounds, valueAnchorBounds;
   final double progress, positionProgress, cornerRadius, gap, stackProgress;
   final EdgeInsets insets, padding;
   final TextDirection direction;
@@ -130,9 +131,17 @@ class _RenderGlassPopupLayout extends RenderBox
             globalToLocal(global.topLeft),
             globalToLocal(global.bottomRight),
           );
+    final globalValue = data.valueAnchorBounds;
+    final valueAnchor = globalValue == null
+        ? null
+        : Rect.fromPoints(
+            globalToLocal(globalValue.topLeft),
+            globalToLocal(globalValue.bottomRight),
+          );
     frame = miuixGlassPopupFrame(
       motion: data.motion,
       anchor: anchor,
+      valueAnchor: valueAnchor,
       end: content.size,
       bounds: bounds,
       progress: data.progress,

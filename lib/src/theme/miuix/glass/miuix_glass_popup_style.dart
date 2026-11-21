@@ -52,7 +52,7 @@ class MiuixGlassPopupVisuals {
     this.alpha = 1,
     this.stroke,
     this.showStroke = true,
-    this.shadow = MiuixGlassShadows.floating,
+    this.shadow = MiuixGlassShadows.regular,
     this.material,
     this.containerColor,
   }) : assert(alpha >= 0 && alpha <= 1);
@@ -63,6 +63,24 @@ class MiuixGlassPopupVisuals {
   final MiuixGlassShadow? shadow;
   final MiuixGlassMaterial? material;
   final Color? containerColor;
+
+  MiuixGlassPopupVisuals copyWith({
+    MiuixGlassStyle? style,
+    double? alpha,
+    MiuixGlassStroke? stroke,
+    bool? showStroke,
+    MiuixGlassShadow? shadow,
+    MiuixGlassMaterial? material,
+    Color? containerColor,
+  }) => MiuixGlassPopupVisuals(
+    style: style ?? this.style,
+    alpha: alpha ?? this.alpha,
+    stroke: stroke ?? this.stroke,
+    showStroke: showStroke ?? this.showStroke,
+    shadow: shadow ?? this.shadow,
+    material: material ?? this.material,
+    containerColor: containerColor ?? this.containerColor,
+  );
 }
 
 /// OS4 三种主菜单开场，以及二级菜单、对话框。
@@ -77,6 +95,7 @@ class MiuixGlassPopupFrame {
 }
 
 /// 上游菜单几何的纯函数移植；[bounds] 为扣除安全区、键盘和 safeMargin 后的范围。
+/// [valueAnchor] 用于下拉偏好行将弹窗水平对齐到「当前值 + 箭头」的就近边缘。
 MiuixGlassPopupFrame miuixGlassPopupFrame({
   required MiuixGlassPopupMotion motion,
   required Rect anchor,
@@ -84,6 +103,7 @@ MiuixGlassPopupFrame miuixGlassPopupFrame({
   required Rect bounds,
   required double progress,
   required double positionProgress,
+  Rect? valueAnchor,
   double cornerRadius = 24,
   double gap = 0,
   EdgeInsets padding = const EdgeInsets.symmetric(vertical: 8),
@@ -157,18 +177,44 @@ MiuixGlassPopupFrame miuixGlassPopupFrame({
   }
   final ratio = end.width > 0 ? end.height / end.width : 1.0;
   if (motion == MiuixGlassPopupMotion.dropdown) {
+    final bool alignLeft;
+    final Rect dropdownSettled;
+    if (valueAnchor != null) {
+      alignLeft = valueAnchor.center.dx <= bounds.center.dx;
+      final wantedLeft = alignLeft
+          ? valueAnchor.left
+          : valueAnchor.right - end.width;
+      final clampedLeft = wantedLeft
+          .clamp(bounds.left, math.max(bounds.left, bounds.right - end.width))
+          .toDouble();
+      dropdownSettled = Rect.fromLTWH(
+        clampedLeft,
+        settled.top,
+        end.width,
+        end.height,
+      );
+    } else {
+      alignLeft = rtl;
+      dropdownSettled = settled;
+    }
     final startWidth = end.width * .69, startHeight = startWidth * .2;
     final width = math.max(.01, lerp(startWidth, end.width, progress)),
         height = math.max(.01, width * lerp(.2, ratio, progress));
     final startCenter = Offset(
-      rtl ? settled.left + startWidth / 2 : settled.right - startWidth / 2,
+      alignLeft
+          ? dropdownSettled.left + startWidth / 2
+          : dropdownSettled.right - startWidth / 2,
       alignTop
-          ? settled.top + startHeight / 2
-          : settled.bottom - startHeight / 2,
+          ? dropdownSettled.top + startHeight / 2
+          : dropdownSettled.bottom - startHeight / 2,
     );
     return MiuixGlassPopupFrame(
       Rect.fromCenter(
-        center: Offset.lerp(startCenter, settled.center, positionProgress)!,
+        center: Offset.lerp(
+          startCenter,
+          dropdownSettled.center,
+          positionProgress,
+        )!,
         width: width,
         height: height,
       ),

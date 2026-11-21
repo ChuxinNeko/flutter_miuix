@@ -16,35 +16,58 @@ import '../theme/miuix_theme.dart';
 import 'miuix_glass.dart';
 
 /// 对应 Kotlin GlassIconButton；自动继承 OS4 顶栏材质与同步的显隐进度。
+///
+/// 将 [inheritTopBarMaterial] 设为 `false` 可脱离顶栏的底衬材质与滚动隐去逻辑，
+/// 始终保持按钮自身材质可见（例如独立浮于内容上的按钮）。
 class MiuixGlassIconButton extends StatefulWidget {
   const MiuixGlassIconButton({
     super.key,
     required this.onPressed,
     required this.child,
+    this.inheritTopBarMaterial = true,
     this.backdrop,
     this.anchor,
     this.style,
+    this.material,
     this.size,
     this.shape,
     this.surfaceAlpha = 1,
     this.fill,
     this.stroke,
-    this.shadow = MiuixGlassShadows.regular,
+    this.showStroke,
+    this.shadow = _defaultShadow,
     this.semanticLabel,
     this.tooltip,
   });
+
+  static const MiuixGlassShadow _defaultShadow = MiuixGlassShadow(
+    color: Color(0x00000000),
+    offsetX: -1,
+    offsetY: -1,
+    radius: -1,
+    dispersion: -1,
+  );
+
   final VoidCallback? onPressed;
   final Widget child;
+
+  /// 是否继承 [MiuixGlassTopAppBar] 的材质、底衬与滚动隐去进度；默认 `true`。
+  final bool inheritTopBarMaterial;
   final MiuixBackdrop? backdrop;
   final MiuixGlassPopupAnchor? anchor;
   final MiuixGlassStyle? style;
+  final MiuixGlassMaterial? material;
   final double? size;
   final MiuixGlassShape? shape;
   final double surfaceAlpha;
   final Color? fill;
   final MiuixGlassStroke? stroke;
+
+  /// 是否绘制高光描边；留空时继承顶栏的 `showStroke`，脱离顶栏时默认为 `true`。
+  final bool? showStroke;
   final MiuixGlassShadow? shadow;
   final String? semanticLabel, tooltip;
+
   @override
   State<MiuixGlassIconButton> createState() => _MiuixGlassIconButtonState();
 }
@@ -61,28 +84,47 @@ class _MiuixGlassIconButtonState extends State<MiuixGlassIconButton> {
   Widget build(BuildContext context) {
     final scope = GlassBarScope.maybeOf(context),
         theme = MiuixTheme.of(context);
+    final materialScope = widget.inheritTopBarMaterial ? scope : null;
     final dark = theme.colors.background.computeLuminance() < .5;
     final size = widget.size ?? scope?.buttonSize ?? 44;
-    final shape = widget.shape ?? MiuixGlassShape(cornerRadius: size / 2);
-    final material =
-        scope?.material ?? MiuixGlassMaterials.puredThinGlass(dark);
-    final backdrop = scope == null ? widget.backdrop : scope.backdrop;
-    final alpha = (widget.surfaceAlpha * (scope?.progress ?? 1)).clamp(
-      0.0,
-      1.0,
-    );
+    final shape =
+        widget.shape ??
+        scope?.buttonShape ??
+        MiuixGlassShape(cornerRadius: size / 2);
+    final underlay = materialScope?.buttonUnderlay;
+    final material = widget.material != null
+        ? widget.material!.withUnderlayBlur(underlay)
+        : (materialScope?.material ?? MiuixGlassMaterials.puredThinGlass(dark));
+    final backdrop =
+        materialScope?.buttonBackdrop ??
+        widget.backdrop ??
+        scope?.buttonBackdrop;
+    final alpha = widget.inheritTopBarMaterial
+        ? (widget.surfaceAlpha * (scope?.progress ?? 1)).clamp(0.0, 1.0)
+        : (widget.surfaceAlpha * (scope?.alpha ?? 1)).clamp(0.0, 1.0);
     final style =
         widget.style ?? scope?.style ?? MiuixGlassDefaults.style(context);
-    final stroke = widget.stroke ?? MiuixGlassStrokes.small(dark);
+    final effectiveShowStroke =
+        widget.showStroke ?? (scope != null ? scope.showStroke : true);
+    final stroke = effectiveShowStroke
+        ? (widget.stroke ?? scope?.stroke ?? MiuixGlassStrokes.small(dark))
+        : null;
+    final shadow = identical(widget.shadow, MiuixGlassIconButton._defaultShadow)
+        ? (scope != null ? scope.buttonShadow : MiuixGlassShadows.regular)
+        : widget.shadow;
+    final fill = widget.fill ?? scope?.fill;
     final enabled = widget.onPressed != null;
     widget.anchor?.surface = MiuixGlassAnchorSurface(
       backdrop: backdrop,
       style: style,
       material: material,
-      underlay: scope?.underlay,
+      underlay: underlay,
       stroke: stroke,
-      fill: widget.fill,
+      fill: fill,
       alpha: alpha,
+      floating: widget.inheritTopBarMaterial
+          ? (scope?.floating ?? alpha > 0.01)
+          : alpha > 0.01,
     );
     Widget button = Semantics(
       button: true,
@@ -126,11 +168,11 @@ class _MiuixGlassIconButtonState extends State<MiuixGlassIconButton> {
                       style: style,
                       shape: shape,
                       material: material,
-                      underlayMaterial: scope?.underlay,
+                      underlayMaterial: underlay,
                       alpha: alpha,
-                      fill: widget.fill,
+                      fill: fill,
                       stroke: stroke,
-                      shadow: widget.shadow,
+                      shadow: shadow,
                       shading: false,
                       child: const SizedBox.expand(),
                     ),

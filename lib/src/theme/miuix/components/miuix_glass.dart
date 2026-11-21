@@ -173,7 +173,9 @@ MiuixPopupSurfaceBuilder miuixGlassSurface({
   MiuixGlassMaterial? material,
   Color? fill,
   MiuixGlassStroke? stroke,
-  MiuixGlassShadow? shadow = MiuixGlassShadows.floating,
+  bool showStroke = true,
+  MiuixGlassShadow? shadow = MiuixGlassShadows.regular,
+  double cornerRadius = 24,
   double alpha = 1,
 }) => (context, shape, child) {
   final radius = shape is RoundedRectangleBorder ? shape.borderRadius : null;
@@ -184,9 +186,11 @@ MiuixPopupSurfaceBuilder miuixGlassSurface({
     material: material ?? MiuixGlassMaterials.popupViewGlass(dark),
     shape: shape is MiuixGlassShape
         ? shape
-        : MiuixGlassShape(borderRadius: radius),
+        : radius != null
+        ? MiuixGlassShape(borderRadius: radius)
+        : MiuixGlassShape(cornerRadius: cornerRadius),
     fill: fill,
-    stroke: stroke ?? MiuixGlassStrokes.forTheme(dark),
+    stroke: showStroke ? (stroke ?? MiuixGlassStrokes.small(dark)) : null,
     shadow: shadow,
     alpha: alpha,
     shading: false,
@@ -341,14 +345,12 @@ class _RenderGlass extends RenderProxyBox {
   bool _textureBlended = false;
 
   ui.Image prepare(double padding, double ratio, double alpha) {
-    final cfg = data.config, source = backdrop!, image = source.snapshot!;
-    final global = localToGlobal(Offset.zero),
-        origin = global - source.globalOffset!;
+    final cfg = data.config, source = backdrop!;
+    final global = localToGlobal(Offset.zero);
     final blur = cfg.material?.blurRadius ?? data.style.blur.small / 3;
     final blendable = has('blend');
     final key = (
-      image,
-      origin,
+      source.cacheKey(global),
       size,
       ratio,
       blur,
@@ -362,12 +364,6 @@ class _RenderGlass extends RenderProxyBox {
     final height = math.max(1, ((size.height + 2 * padding) * ratio).ceil());
     final recorder = ui.PictureRecorder(), canvas = Canvas(recorder);
     canvas.scale(ratio);
-    final dest = Rect.fromLTWH(
-      -origin.dx + padding,
-      -origin.dy + padding,
-      image.width / source.pixelRatio,
-      image.height / source.pixelRatio,
-    );
     // 模糊走 saveLayer 而不是 `Paint.imageFilter`：drawImageRect 上的 image
     // filter 在各后端（尤其 Impeller）不是稳定语义，静默失效的表现正好是
     // 「玻璃里能看清背后的字」。saveLayer + imageFilter 就是 ImageFiltered 的
@@ -383,12 +379,7 @@ class _RenderGlass extends RenderProxyBox {
           tileMode: TileMode.clamp,
         ),
     );
-    canvas.drawImageRect(
-      image,
-      Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
-      dest,
-      Paint()..filterQuality = FilterQuality.medium,
-    );
+    source.paintBackdrop(canvas, global, size, padding);
     canvas.restore();
     final picture = recorder.endRecording();
     var result = picture.toImageSync(width, height);
@@ -543,9 +534,9 @@ class _RenderGlass extends RenderProxyBox {
           (size.height * dpr / 2).floorToDouble(),
         ]);
         uniform('stroke', 'in_strokeBand', [
-          (stroke.width * dpr + .5).clamp(
-            .5,
-            math.max(.5, size.shortestSide * dpr / 2),
+          math.min(
+            math.max(stroke.width * dpr + .5, .5),
+            size.shortestSide * dpr / 2,
           ),
           math.max(stroke.bevel * dpr + .5, .5),
         ]);
@@ -638,7 +629,7 @@ class _RenderGlass extends RenderProxyBox {
           ? (Paint()..color = Color.fromRGBO(0, 0, 0, cfg.alpha))
           : Paint(),
     );
-    if (backdrop?.snapshot != null && backdrop?.globalOffset != null) {
+    if (backdrop != null && backdrop!.hasContent) {
       final ratio = (dpr / 4).clamp(.5, 1.0);
       final blur = cfg.material?.blurRadius ?? data.style.blur.small / 3;
       final padding = math.max(blur * 1.5, 24.0),
@@ -698,9 +689,9 @@ class _RenderGlass extends RenderProxyBox {
       final style = data.style, color = cfg.tint ?? data.style.inner.tint;
       silhouette('rim', dpr);
       uniform('rim', 'in_rimEdge', [
-        (style.edge.width * dpr / 3).clamp(
-          1.0,
-          math.max(1.0, size.shortestSide * dpr / 2),
+        math.min(
+          math.max(style.edge.width * dpr / 3, 1.0),
+          size.shortestSide * dpr / 2,
         ),
         math.max(style.edge.pow, .01),
         cfg.alpha,

@@ -54,6 +54,7 @@ class MiuixGlassSegmentedTabRow extends StatelessWidget {
     this.selectedContentColor,
     this.contentColor,
     this.stroke,
+    this.showStroke = true,
     this.shadow = MiuixGlassShadows.floating,
   });
   final List<String> tabs;
@@ -65,6 +66,7 @@ class MiuixGlassSegmentedTabRow extends StatelessWidget {
   final double alpha, surfaceAlpha, height;
   final Color? trackColor, indicatorColor, selectedContentColor, contentColor;
   final MiuixGlassStroke? stroke;
+  final bool showStroke;
   final MiuixGlassShadow? shadow;
   @override
   Widget build(BuildContext context) {
@@ -75,6 +77,10 @@ class MiuixGlassSegmentedTabRow extends StatelessWidget {
         ramp = (surfaceAlpha * (scope?.progress ?? 1)).clamp(0.0, 1.0);
     final selected = selectedIndex.clamp(0, tabs.length - 1),
         shape = MiuixGlassShape(cornerRadius: height / 2, smoothing: 0);
+    final underlay = scope?.underlay;
+    final resolvedMaterial = material != null
+        ? material!.withUnderlayBlur(underlay)
+        : (scope?.material ?? MiuixGlassMaterials.puredThinGlass(dark));
     final fill =
         trackColor ??
         MiuixGlassSegmentedTabRowDefaults.restingTrackColor(context);
@@ -83,14 +89,13 @@ class MiuixGlassSegmentedTabRow extends StatelessWidget {
       child: MiuixGlassPanel(
         backdrop: scope == null ? backdrop : scope.backdrop,
         style: style ?? scope?.style,
-        material:
-            material ??
-            scope?.material ??
-            MiuixGlassMaterials.puredThinGlass(dark),
-        underlayMaterial: scope?.underlay,
+        material: resolvedMaterial,
+        underlayMaterial: underlay,
         shape: shape,
         alpha: (alpha * ramp).clamp(0, 1),
-        stroke: stroke ?? MiuixGlassStrokes.forTheme(dark),
+        stroke: showStroke
+            ? (stroke ?? MiuixGlassStrokes.forTheme(dark))
+            : null,
         shadow: shadow,
         shading: false,
         child: DecoratedBox(

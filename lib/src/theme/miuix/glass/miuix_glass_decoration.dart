@@ -123,6 +123,7 @@ class MiuixGlassStrokes {
   static MiuixGlassStroke forTheme(bool isDark) =>
       isDark ? middleDark : middleLight;
   static MiuixGlassStroke small(bool isDark) => isDark ? smallDark : smallLight;
+  static MiuixGlassStroke big(bool isDark) => isDark ? bigDark : bigLight;
 }
 
 /// 对应 Kotlin GlassShadow。位移和 radius 为源端像素，绘制时除以 sourceDensity=3。

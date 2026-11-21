@@ -1,5 +1,32 @@
 # Changelog
 
+## 1.4.0
+
+### 新增
+
+- **HyperOS 4 玻璃底部抽屉与对话框组件体系**（对齐上游 `feat/miuix-glass` 至 `bf54f494`）：
+  - **`MiuixGlassBottomSheet` / `MiuixGlassBottomSheetDefaults` / `miuixGlassBottomSheetSurface`**：Scaffold 托管的玻璃底部抽屉，支持拖拽关闭、遮罩预压暗采样以及向上过拖时的无描边玻璃延展；`MiuixOverlayBottomSheet` / `MiuixWindowBottomSheet` 同步支持 `dimColor` 与 `surfaceBuilder`。
+  - **`MiuixGlassDialogButton` / `MiuixGlassDialogButtonRole` / `MiuixGlassDialogButtonDefaults`**：提供 `normal` / `primary` / `destructive` 三种角色及前景按压遮罩反馈。
+  - **`MiuixGlassDialog` / `MiuixGlassDialogDefaults` / `miuixGlassDialogSurface`**：升级为 Scaffold 托管玻璃对话框（无宿主时自动退回根 `OverlayPortal`），支持 `title`、`summary`、`dialogGlass` 三层材质、小号高光描边、`dimColor`、遮罩预压暗与缩放抵消采样；同时兼容 `show` 与旧 `visible` 参数。`MiuixOverlayDialog` 同步支持 `dimColor` 与 `surfaceBuilder`。
+  - **`MiuixGlassDropdownPreference` 与 `MiuixGlassValueAnchor`**：内置偏好行与弧线玻璃下拉弹窗，自动按「选中值 + 箭头」就近边缘水平对齐并在展开时平滑淡出/恢复。
+  - **`MiuixGlassIconDropdownMenu`**：从 `MiuixGlassIconButton` 锚点展开的级联玻璃菜单，内置一级变形弹窗、二级展开菜单、分组分隔线与展开态材质共享。
+  - **`MiuixScrimBackdrop` / `MiuixCombinedBackdrop`**：支持模糊前遮罩预压暗、缩放抵消以及双背景叠加采样。
+- **材质与描边预设**：新增 `MiuixGlassMaterials.dialogGlassLight` / `dialogGlassDark` / `dialogGlass()`、`forTheme()`、`MiuixGlassMaterial.withUnderlayBlur()` 及 `MiuixGlassStrokes.big()`。
+- **顶栏、按钮、标签与导航栏增强**：
+  - `MiuixGlassTopAppBar` 新增 `progressiveBlur`、`material`、`stroke`、`showStroke`、`buttonShape`、`buttonShadow`、`fill`、`backgroundAlpha`。
+  - `MiuixGlassIconButton` 新增 `inheritTopBarMaterial`（设为 `false` 可在页顶保持按钮材质可见）、`material` 与 `showStroke`。
+  - `MiuixGlassTabRow` / `MiuixGlassSegmentedTabRow` 新增 `showStroke` 并自动叠加顶栏底衬模糊方差。
+  - `MiuixGlassNavigationBar` 新增 `trailingAction`（与胶囊整体居中并共享显隐过渡）、`actionSpacing`、`showStroke` 与 `defaultWindowInsetsPadding`。
+
+### 改进
+
+- **玻璃弹窗与图标细节**：更新 `popupViewGlassLight` / `popupViewGlassDark` 配色层与上游一致；变形弹窗在按钮表面与菜单材质间平滑过渡；二级弹窗继承一级菜单的展开态 visuals；`MiuixGlassPopupItem` 固定选中勾号占位宽度避免切换抖动；修正 `MiuixIcons.os4.markAsUnread` 命名（保留已弃用 `markRasUnread` 别名兼容）；修复极小表面下描边与高光宽度的安全截断顺序。
+- **示例页与文档**：更新 `example` OS4 展示页及中英双语 API 参考文档（同步至 AI Skill 包）。
+
+### 测试
+
+- 新增 `test/os4_glass_upstream_adaptation_test.dart`，覆盖全部新增 OS4 组件、材质预设、渐进模糊、独立按钮与导航栏 `trailingAction`。
+
 ## 1.3.0
 
 ### 新增

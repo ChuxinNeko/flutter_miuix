@@ -2,6 +2,8 @@
 // 源自 compose-miuix-ui/miuix 的 GlassMaterial.kt、GlassMaterials.kt。
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:math' as math;
+
 import 'package:flutter/painting.dart';
 import 'package:flutter/foundation.dart';
 
@@ -69,6 +71,16 @@ class MiuixGlassMaterial {
     third: third,
   );
 
+  /// 叠加父级底衬材质的模糊方差（`sqrt(r1^2 + r2^2)`），对应 Kotlin `withUnderlayBlur`。
+  MiuixGlassMaterial withUnderlayBlur(MiuixGlassMaterial? underlay) =>
+      underlay == null
+      ? this
+      : copyWith(
+          blurRadius: math.sqrt(
+            blurRadius * blurRadius + underlay.blurRadius * underlay.blurRadius,
+          ),
+        );
+
   // 值相等是性能要件，不只是礼貌：_RenderGlass 把 material 放进纹理缓存的 key，
   // GlassBarScope 也按它决定要不要通知子树。用身份比较的话，任何 `copyWith`
   // 出来的等价材质都会让缓存全盘失效——顶栏每帧重建一个材质实例，玻璃按钮就
@@ -119,10 +131,66 @@ class MiuixGlassMaterials {
       MiuixGlassColorBlendMode.overlay,
     ),
   );
-  static final popupViewGlassLight = puredThinGlassLight.copyWith(
+  static const popupViewGlassLight = MiuixGlassMaterial(
     blurRadius: 60,
+    first: MiuixGlassColorLayer(
+      Color(0x05000000),
+      MiuixGlassColorBlendMode.plusDarker,
+    ),
+    second: MiuixGlassColorLayer(
+      Color(0x99FFFFFF),
+      MiuixGlassColorBlendMode.softLight,
+    ),
+    third: MiuixGlassColorLayer(
+      Color(0x99FFFFFF),
+      MiuixGlassColorBlendMode.hardLight,
+    ),
   );
-  static final popupViewGlassDark = puredThinGlassDark.copyWith(blurRadius: 60);
+  static const popupViewGlassDark = MiuixGlassMaterial(
+    blurRadius: 60,
+    first: MiuixGlassColorLayer(
+      Color(0x1A000000),
+      MiuixGlassColorBlendMode.plusDarker,
+    ),
+    second: MiuixGlassColorLayer(
+      Color(0x996C6C6C),
+      MiuixGlassColorBlendMode.luminosity,
+    ),
+    third: MiuixGlassColorLayer(
+      Color(0x99060606),
+      MiuixGlassColorBlendMode.softLight,
+    ),
+  );
+  static const dialogGlassLight = MiuixGlassMaterial(
+    blurRadius: 60,
+    first: MiuixGlassColorLayer(
+      Color(0x05000000),
+      MiuixGlassColorBlendMode.plusDarker,
+    ),
+    second: MiuixGlassColorLayer(
+      Color(0x99FFFFFF),
+      MiuixGlassColorBlendMode.softLight,
+    ),
+    third: MiuixGlassColorLayer(
+      Color(0x99FFFFFF),
+      MiuixGlassColorBlendMode.hardLight,
+    ),
+  );
+  static const dialogGlassDark = MiuixGlassMaterial(
+    blurRadius: 60,
+    first: MiuixGlassColorLayer(
+      Color(0x1A000000),
+      MiuixGlassColorBlendMode.plusDarker,
+    ),
+    second: MiuixGlassColorLayer(
+      Color(0x996C6C6C),
+      MiuixGlassColorBlendMode.luminosity,
+    ),
+    third: MiuixGlassColorLayer(
+      Color(0x99060606),
+      MiuixGlassColorBlendMode.softLight,
+    ),
+  );
   static const actionBarMaskLight = MiuixGlassMaterial(
     blurRadius: 40,
     first: MiuixGlassColorLayer(
@@ -145,10 +213,17 @@ class MiuixGlassMaterials {
       MiuixGlassColorBlendMode.srcOver,
     ),
   );
+  static MiuixGlassMaterial forTheme(
+    bool isDark, {
+    required MiuixGlassMaterial light,
+    required MiuixGlassMaterial dark,
+  }) => isDark ? dark : light;
   static MiuixGlassMaterial puredThinGlass(bool isDark) =>
-      isDark ? puredThinGlassDark : puredThinGlassLight;
+      forTheme(isDark, light: puredThinGlassLight, dark: puredThinGlassDark);
   static MiuixGlassMaterial popupViewGlass(bool isDark) =>
-      isDark ? popupViewGlassDark : popupViewGlassLight;
+      forTheme(isDark, light: popupViewGlassLight, dark: popupViewGlassDark);
+  static MiuixGlassMaterial dialogGlass(bool isDark) =>
+      forTheme(isDark, light: dialogGlassLight, dark: dialogGlassDark);
   static MiuixGlassMaterial actionBarMask(bool isDark) =>
-      isDark ? actionBarMaskDark : actionBarMaskLight;
+      forTheme(isDark, light: actionBarMaskLight, dark: actionBarMaskDark);
 }

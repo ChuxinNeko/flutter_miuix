@@ -89,8 +89,13 @@ class MiuixGlassPopupItem extends StatelessWidget {
                             children: [
                               Text(
                                 text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: theme.textStyles.body1
-                                    .copyWith(color: color)
+                                    .copyWith(
+                                      color: color,
+                                      fontWeight: FontWeight.w500,
+                                    )
                                     .withMiuixWeight(
                                       theme.fontWeightAdjustment,
                                     ),
@@ -98,7 +103,9 @@ class MiuixGlassPopupItem extends StatelessWidget {
                               if (summary != null)
                                 Text(
                                   summary!,
-                                  style: theme.textStyles.footnote1
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textStyles.body2
                                       .copyWith(
                                         color:
                                             (summaryColor ??
@@ -114,14 +121,17 @@ class MiuixGlassPopupItem extends StatelessWidget {
                             ],
                           ),
                         ),
-                        if (selected) ...[
-                          const SizedBox(width: 8),
-                          MiuixIcon(
+                        const SizedBox(width: 8),
+                        Opacity(
+                          opacity: selected ? 1 : 0,
+                          child: MiuixIcon(
                             vector: MiuixIcons.basic.check,
                             size: 24,
-                            tint: color,
+                            tint: selected
+                                ? (selectedContentColor ?? c.primary)
+                                : const Color(0x00000000),
                           ),
-                        ],
+                        ),
                         if (showArrow) ...[
                           const SizedBox(width: 8),
                           Transform.rotate(
@@ -133,7 +143,8 @@ class MiuixGlassPopupItem extends StatelessWidget {
                               child: MiuixIcon(
                                 vector: MiuixIcons.basic.arrowRight,
                                 size: 16,
-                                tint: color,
+                                tint:
+                                    summaryColor ?? c.onSurfaceContainerVariant,
                               ),
                             ),
                           ),

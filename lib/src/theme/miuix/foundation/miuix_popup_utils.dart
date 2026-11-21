@@ -13,6 +13,27 @@ import 'package:flutter/scheduler.dart';
 typedef MiuixPopupSurfaceBuilder =
     Widget Function(BuildContext context, ShapeBorder shape, Widget child);
 
+/// 宿主向弹窗内容暴露的进入/退出动画进度（供玻璃对话框同步遮罩与缩放采样）。
+class MiuixPopupTransitionScope extends InheritedWidget {
+  const MiuixPopupTransitionScope({
+    super.key,
+    required this.dimAnimation,
+    required this.contentAnimation,
+    required super.child,
+  });
+
+  final Animation<double> dimAnimation;
+  final Animation<double> contentAnimation;
+
+  static MiuixPopupTransitionScope? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MiuixPopupTransitionScope>();
+
+  @override
+  bool updateShouldNotify(MiuixPopupTransitionScope oldWidget) =>
+      dimAnimation != oldWidget.dimAnimation ||
+      contentAnimation != oldWidget.contentAnimation;
+}
+
 /// 弹窗内容过渡的构建器。
 typedef MiuixPopupTransitionBuilder =
     Widget Function(
@@ -218,6 +239,7 @@ abstract class MiuixPopupEntry extends ChangeNotifier {
     this.enterTransition,
     this.exitTransition,
     this.enableWindowDim = true,
+    this.dimColor,
     this.dimEnterTransition,
     this.dimExitTransition,
   });
@@ -228,6 +250,7 @@ abstract class MiuixPopupEntry extends ChangeNotifier {
   MiuixPopupTransition? enterTransition;
   MiuixPopupTransition? exitTransition;
   bool enableWindowDim;
+  Color? dimColor;
   MiuixPopupTransition? dimEnterTransition;
   MiuixPopupTransition? dimExitTransition;
 
@@ -260,6 +283,7 @@ abstract class MiuixPopupEntry extends ChangeNotifier {
     required MiuixPopupTransition? enterTransition,
     required MiuixPopupTransition? exitTransition,
     required bool enableWindowDim,
+    Color? dimColor,
     required MiuixPopupTransition? dimEnterTransition,
     required MiuixPopupTransition? dimExitTransition,
   }) {
@@ -267,6 +291,7 @@ abstract class MiuixPopupEntry extends ChangeNotifier {
     this.enterTransition = enterTransition;
     this.exitTransition = exitTransition;
     this.enableWindowDim = enableWindowDim;
+    this.dimColor = dimColor;
     this.dimEnterTransition = dimEnterTransition;
     this.dimExitTransition = dimExitTransition;
     notifyListeners();
@@ -281,6 +306,7 @@ class MiuixDialogEntry extends MiuixPopupEntry {
     super.enterTransition,
     super.exitTransition,
     super.enableWindowDim,
+    super.dimColor,
     super.dimEnterTransition,
     super.dimExitTransition,
     this.enableAutoLargeScreen = true,
@@ -470,6 +496,7 @@ class MiuixDialogLayout extends StatefulWidget {
     this.enterTransition,
     this.exitTransition,
     this.enableWindowDim = true,
+    this.dimColor,
     this.enableAutoLargeScreen = true,
     this.dimEnterTransition,
     this.dimExitTransition,
@@ -483,6 +510,7 @@ class MiuixDialogLayout extends StatefulWidget {
   final MiuixPopupTransition? enterTransition;
   final MiuixPopupTransition? exitTransition;
   final bool enableWindowDim;
+  final Color? dimColor;
   final bool enableAutoLargeScreen;
   final MiuixPopupTransition? dimEnterTransition;
   final MiuixPopupTransition? dimExitTransition;
@@ -511,6 +539,7 @@ class _MiuixDialogLayoutState extends State<MiuixDialogLayout> {
     enterTransition: widget.enterTransition,
     exitTransition: widget.exitTransition,
     enableWindowDim: widget.enableWindowDim,
+    dimColor: widget.dimColor,
     dimEnterTransition: widget.dimEnterTransition,
     dimExitTransition: widget.dimExitTransition,
     enableAutoLargeScreen: widget.enableAutoLargeScreen,
@@ -539,6 +568,7 @@ class _MiuixDialogLayoutState extends State<MiuixDialogLayout> {
       enterTransition: widget.enterTransition,
       exitTransition: widget.exitTransition,
       enableWindowDim: widget.enableWindowDim,
+      dimColor: widget.dimColor,
       dimEnterTransition: widget.dimEnterTransition,
       dimExitTransition: widget.dimExitTransition,
     );
@@ -1104,7 +1134,10 @@ class _MiuixHostedEntryState extends State<_MiuixHostedEntry>
       onPointerUp: (_) {},
       onPointerCancel: (_) {},
       child: entry.enableWindowDim
-          ? _DimLayer(entry: entry, color: widget.windowDimmingColor)
+          ? _DimLayer(
+              entry: entry,
+              color: entry.dimColor ?? widget.windowDimmingColor,
+            )
           : const SizedBox.expand(),
     );
 
@@ -1121,7 +1154,11 @@ class _MiuixHostedEntryState extends State<_MiuixHostedEntry>
           SizedBox.expand(
             child: Material(
               type: MaterialType.transparency,
-              child: Builder(builder: entry.content),
+              child: MiuixPopupTransitionScope(
+                dimAnimation: _dimController,
+                contentAnimation: _contentController,
+                child: Builder(builder: entry.content),
+              ),
             ),
           ),
         ),

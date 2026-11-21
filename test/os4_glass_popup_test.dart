@@ -269,8 +269,10 @@ void main() {
     update(() => show = true);
     await tester.pumpAndSettle();
     final panel = tester.widget<MiuixGlassPanel>(find.byType(MiuixGlassPanel));
-    expect(panel.stroke, isNull);
-    expect(panel.material, isNull);
+    expect(panel.stroke, MiuixGlassStrokes.smallLight);
+    expect(panel.material, MiuixGlassMaterials.dialogGlassLight);
+    expect(panel.shadow, isNull);
+    expect(panel.shading, isFalse);
     await tester.tap(find.text('disabled'));
     expect(taps, 0);
     await tester.tap(find.text('done'));

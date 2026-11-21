@@ -1,6 +1,6 @@
 {
   "name": "flutter-miuix-skill",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "AI agent skill for the flutter_miuix component library (HyperOS / MIUI-style Flutter widgets), including the opt-in HyperOS 4 glass components. Installs a Claude Code / Agent Skill so AI gets correct component usage, patterns, and gotchas.",
   "type": "module",
   "bin": {

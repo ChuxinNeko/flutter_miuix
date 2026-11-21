@@ -102,6 +102,7 @@ class MiuixGlassTabRow extends StatelessWidget {
     this.height = 40,
     this.tabGap = 12,
     this.stroke,
+    this.showStroke = true,
     this.shadow = MiuixGlassShadows.floating,
   });
   final List<String> tabs;
@@ -113,6 +114,7 @@ class MiuixGlassTabRow extends StatelessWidget {
   final MiuixGlassTabColors? colors;
   final double alpha, surfaceAlpha, height, tabGap;
   final MiuixGlassStroke? stroke;
+  final bool showStroke;
   final MiuixGlassShadow? shadow;
   @override
   Widget build(BuildContext context) {
@@ -123,7 +125,11 @@ class MiuixGlassTabRow extends StatelessWidget {
     final dark = theme.colors.background.computeLuminance() < .5;
     final ramp = (surfaceAlpha * (scope?.progress ?? 1)).clamp(0.0, 1.0);
     final shape = MiuixGlassShape(cornerRadius: height / 2, smoothing: 0),
-        rim = stroke ?? MiuixGlassStrokes.forTheme(dark);
+        rim = showStroke ? (stroke ?? MiuixGlassStrokes.forTheme(dark)) : null;
+    final underlay = scope?.underlay;
+    final resolvedMaterial = material != null
+        ? material!.withUnderlayBlur(underlay)
+        : (scope?.material ?? MiuixGlassMaterials.puredThinGlass(dark));
     final selected = selectedIndex.clamp(0, tabs.length - 1);
     return SizedBox(
       height: height,
@@ -149,11 +155,8 @@ class MiuixGlassTabRow extends StatelessWidget {
                         style: style ?? scope?.style,
                         shape: shape,
                         alpha: (alpha * ramp).clamp(0, 1),
-                        material:
-                            material ??
-                            scope?.material ??
-                            MiuixGlassMaterials.puredThinGlass(dark),
-                        underlayMaterial: scope?.underlay,
+                        material: resolvedMaterial,
+                        underlayMaterial: underlay,
                         stroke: rim,
                         shadow: shadow,
                         shading: false,

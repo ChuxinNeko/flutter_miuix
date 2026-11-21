@@ -5,6 +5,8 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/widgets.dart';
 import '../blur/miuix_backdrop.dart';
+import '../blur/miuix_layer_backdrop.dart';
+import '../glass/miuix_glass_decoration.dart';
 import '../glass/miuix_glass_material.dart';
 import '../glass/miuix_glass_motion.dart';
 import '../glass/miuix_glass_shape.dart';
@@ -19,8 +21,12 @@ import 'miuix_top_app_bar.dart';
 class MiuixGlassTopAppBarDefaults {
   MiuixGlassTopAppBarDefaults._();
   static const horizontalPadding = 12.0,
+      rampStart = 0.0,
+      rampDistance = 32.0,
       largeTitleBlurRadius = 12.0,
       buttonSize = 44.0,
+      progressiveBlurRadius = 80.0,
+      progressiveBlurRampDistance = 48.0,
       pressedContentAlpha = .6,
       bandOverhang = 28.0;
 
@@ -37,6 +43,16 @@ class MiuixGlassTopAppBarDefaults {
   );
   static MiuixGlassMaterial nestedMaterial(bool isDark) =>
       isDark ? _nestedDark : _nestedLight;
+
+  static MiuixGlassMaterial buttonMaterial(BuildContext context) =>
+      MiuixGlassMaterials.puredThinGlass(
+        MiuixTheme.of(context).colors.background.computeLuminance() < .5,
+      );
+
+  static MiuixGlassStroke buttonStroke(BuildContext context) =>
+      MiuixGlassStrokes.small(
+        MiuixTheme.of(context).colors.background.computeLuminance() < .5,
+      );
 
   /// band 默认色调渐变：半透版本——下方有真实高斯模糊垫底，顶部不再需要
   /// 不透明色块（旧版顶部 ~45% 为纯 surface 色，观感是不透明实带，与原生
@@ -80,19 +96,27 @@ class MiuixGlassTopAppBarDefaults {
 
 /// 对应 Kotlin GlassTopAppBar。操作区使用 MiuixGlassIconButton，旧顶栏保持不变。
 /// [isContentScrolled] 传入列表是否离开顶部，避免标题锁定折叠后材质不能复位。
-class MiuixGlassTopAppBar extends StatelessWidget {
+class MiuixGlassTopAppBar extends StatefulWidget {
   const MiuixGlassTopAppBar({
     super.key,
     required this.title,
     this.backdrop,
+    this.progressiveBlur = false,
     this.largeTitle,
     this.subtitle = '',
     this.scrollBehavior,
     this.isContentScrolled,
     this.style,
+    this.material,
     this.alpha = 1,
     this.titleAlpha = 1,
+    this.backgroundAlpha = 1,
     this.buttonSize = 44,
+    this.buttonShape,
+    this.fill,
+    this.stroke,
+    this.showStroke = true,
+    this.buttonShadow = MiuixGlassShadows.regular,
     this.largeTitleBlurRadius = 12,
     this.bandOverhang = 28,
     this.bandHeightFactor = 1,
@@ -103,17 +127,29 @@ class MiuixGlassTopAppBar extends StatelessWidget {
     this.actions = const [],
     this.bottomContent,
   });
+
   final String title, subtitle;
   final String? largeTitle;
   final MiuixBackdrop? backdrop;
+
+  /// 是否启用渐进模糊顶栏背景，并让顶栏内按钮直接采样该渲染后的渐进模糊场景。
+  /// 需要非空 [backdrop]；启用时按钮不再叠加 `actionBarMask` 底衬，避免双重压暗。
+  final bool progressiveBlur;
   final MiuixScrollBehavior? scrollBehavior;
   final bool? isContentScrolled;
   final MiuixGlassStyle? style;
+  final MiuixGlassMaterial? material;
   final double alpha,
       titleAlpha,
+      backgroundAlpha,
       buttonSize,
       largeTitleBlurRadius,
       bandOverhang;
+  final MiuixGlassShape? buttonShape;
+  final Color? fill;
+  final MiuixGlassStroke? stroke;
+  final bool showStroke;
+  final MiuixGlassShadow? buttonShadow;
   final Gradient? bandBrush;
 
   /// band 实际高度占「顶栏高度 + [bandOverhang]」的比例，从顶部量起。
@@ -127,30 +163,121 @@ class MiuixGlassTopAppBar extends StatelessWidget {
   final bool defaultWindowInsetsPadding;
   final Widget? navigationIcon, bottomContent;
   final List<Widget> actions;
+
   @override
-  Widget build(BuildContext context) {
-    Widget buildBar(BuildContext context) {
-      final dark =
-          MiuixTheme.of(context).colors.background.computeLuminance() < .5;
-      final floating =
-          isContentScrolled ??
-          (scrollBehavior?.state.contentOffset.isNegative ?? true);
-      final disabled = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
-      return TweenAnimationBuilder<double>(
-        duration: disabled ? Duration.zero : MiuixGlassMotion.topBarButtonFloat,
-        tween: Tween(begin: floating ? 1 : 0, end: floating ? 1 : 0),
-        builder: (context, value, child) => GlassBarScope(
-          backdrop: backdrop,
-          material: MiuixGlassTopAppBarDefaults.nestedMaterial(dark),
-          underlay: MiuixGlassMaterials.actionBarMask(dark),
-          style: style ?? MiuixGlassDefaults.style(context),
-          progress: (value * alpha).clamp(0, 1),
-          buttonSize: buttonSize,
+  State<MiuixGlassTopAppBar> createState() => _MiuixGlassTopAppBarState();
+}
+
+class _MiuixGlassTopAppBarState extends State<MiuixGlassTopAppBar> {
+  MiuixLayerBackdrop? _progressiveBackdrop;
+  MiuixCombinedBackdrop? _combinedButtonBackdrop;
+
+  void _syncProgressiveBackdrop() {
+    final active = widget.progressiveBlur && widget.backdrop != null;
+    if (!active) {
+      _combinedButtonBackdrop?.dispose();
+      _combinedButtonBackdrop = null;
+      _progressiveBackdrop?.dispose();
+      _progressiveBackdrop = null;
+      return;
+    }
+    _progressiveBackdrop ??= MiuixLayerBackdrop();
+    if (_combinedButtonBackdrop == null) {
+      _combinedButtonBackdrop = MiuixCombinedBackdrop(
+        first: widget.backdrop!,
+        second: _progressiveBackdrop!,
+      );
+    } else {
+      _combinedButtonBackdrop!.update(
+        first: widget.backdrop!,
+        second: _progressiveBackdrop!,
+      );
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncProgressiveBackdrop();
+  }
+
+  @override
+  void didUpdateWidget(MiuixGlassTopAppBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.progressiveBlur != widget.progressiveBlur ||
+        !identical(oldWidget.backdrop, widget.backdrop)) {
+      _syncProgressiveBackdrop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _combinedButtonBackdrop?.dispose();
+    _progressiveBackdrop?.dispose();
+    super.dispose();
+  }
+
+  Widget _buildBar(BuildContext context) {
+    final dark =
+        MiuixTheme.of(context).colors.background.computeLuminance() < .5;
+    final scrollOffset = widget.scrollBehavior?.state.contentOffset;
+    final floating =
+        widget.isContentScrolled ?? (scrollOffset?.isNegative ?? true);
+    final ramp = scrollOffset == null
+        ? 1.0
+        : ((-scrollOffset - MiuixGlassTopAppBarDefaults.rampStart) /
+                  MiuixGlassTopAppBarDefaults.rampDistance)
+              .clamp(0.0, 1.0);
+    final disabled = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final useProgressive =
+        widget.progressiveBlur &&
+        widget.backdrop != null &&
+        _progressiveBackdrop != null &&
+        _combinedButtonBackdrop != null;
+    final underlay = widget.backdrop != null
+        ? MiuixGlassMaterials.actionBarMask(dark)
+        : null;
+    final buttonUnderlay = useProgressive ? null : underlay;
+    final baseMaterial =
+        widget.material ?? MiuixGlassMaterials.puredThinGlass(dark);
+    final resolvedButtonMaterial = buttonUnderlay == null
+        ? baseMaterial
+        : (widget.material == null
+              ? MiuixGlassTopAppBarDefaults.nestedMaterial(dark)
+              : baseMaterial.withUnderlayBlur(buttonUnderlay));
+    final bgAlpha = widget.backgroundAlpha.clamp(0.0, 1.0);
+
+    return TweenAnimationBuilder<double>(
+      duration: disabled ? Duration.zero : MiuixGlassMotion.topBarButtonFloat,
+      tween: Tween(begin: floating ? 1 : 0, end: floating ? 1 : 0),
+      builder: (context, value, child) {
+        final keepMaterial = floating || value > 0;
+        final activeUnderlay = keepMaterial ? underlay : null;
+        final activeButtonUnderlay = keepMaterial ? buttonUnderlay : null;
+        return GlassBarScope(
+          backdrop: widget.backdrop,
+          buttonBackdrop: useProgressive
+              ? _combinedButtonBackdrop
+              : widget.backdrop,
+          material: resolvedButtonMaterial,
+          underlay: activeUnderlay,
+          buttonUnderlay: activeButtonUnderlay,
+          style: widget.style ?? MiuixGlassDefaults.style(context),
+          progress: (value * widget.alpha).clamp(0.0, 1.0),
+          alpha: widget.alpha.clamp(0.0, 1.0),
+          floating: floating,
+          ramp: ramp,
+          buttonSize: widget.buttonSize,
+          buttonShape: widget.buttonShape,
+          fill: widget.fill,
+          stroke: widget.stroke,
+          showStroke: widget.showStroke,
+          buttonShadow: widget.buttonShadow,
           child: Stack(
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
-                bottom: -bandOverhang,
+                bottom: -widget.bandOverhang,
                 child: IgnorePointer(
                   child: TweenAnimationBuilder<double>(
                     duration: disabled
@@ -161,10 +288,19 @@ class MiuixGlassTopAppBar extends StatelessWidget {
                       end: floating ? 1 : 0,
                     ),
                     builder: (context, p, _) {
-                      final progress = p.clamp(0.0, 1.0);
+                      final rawProgress = useProgressive && scrollOffset != null
+                          ? (-scrollOffset /
+                                    MiuixGlassTopAppBarDefaults
+                                        .progressiveBlurRampDistance)
+                                .clamp(0.0, 1.0)
+                          : p.clamp(0.0, 1.0);
+                      final progress = (rawProgress * bgAlpha).clamp(0.0, 1.0);
                       // 完全收起时不挂模糊层，避免无谓的采样/合成开销。
-                      if (progress < .001) return const SizedBox.shrink();
-                      final band = Opacity(
+                      if (progress < .001 && !useProgressive) {
+                        return const SizedBox.shrink();
+                      }
+                      final surface = MiuixTheme.of(context).colors.surface;
+                      Widget band = Opacity(
                         opacity: progress,
                         child: Stack(
                           fit: StackFit.expand,
@@ -173,19 +309,22 @@ class MiuixGlassTopAppBar extends StatelessWidget {
                             // [backdrop] 捕获快照，与底部玻璃导航同一机制）；
                             // 没有 backdrop 时退回 BackdropFilter。dstIn 渐变
                             // 遮罩让模糊在 band 下缘平滑淡出。
-                            if (bandBlurRadius > 0)
+                            if (widget.bandBlurRadius > 0 || useProgressive)
                               ShaderMask(
                                 blendMode: BlendMode.dstIn,
                                 shaderCallback:
                                     MiuixGlassTopAppBarDefaults.bandBlurMask()
                                         .createShader,
-                                child: backdrop != null
+                                child: widget.backdrop != null
                                     ? MiuixGlassPanel(
-                                        backdrop: backdrop,
+                                        backdrop: widget.backdrop,
                                         material:
                                             MiuixGlassTopAppBarDefaults.bandMaterial(
                                               dark,
-                                              bandBlurRadius,
+                                              useProgressive
+                                                  ? MiuixGlassTopAppBarDefaults
+                                                        .progressiveBlurRadius
+                                                  : widget.bandBlurRadius,
                                             ),
                                         shape: const MiuixGlassShape(
                                           cornerRadius: 0,
@@ -197,8 +336,8 @@ class MiuixGlassTopAppBar extends StatelessWidget {
                                       )
                                     : BackdropFilter(
                                         filter: ui.ImageFilter.blur(
-                                          sigmaX: bandBlurRadius,
-                                          sigmaY: bandBlurRadius,
+                                          sigmaX: widget.bandBlurRadius,
+                                          sigmaY: widget.bandBlurRadius,
                                         ),
                                         child: const SizedBox.expand(),
                                       ),
@@ -206,53 +345,73 @@ class MiuixGlassTopAppBar extends StatelessWidget {
                             DecoratedBox(
                               decoration: BoxDecoration(
                                 gradient:
-                                    bandBrush ??
-                                    MiuixGlassTopAppBarDefaults.bandBrush(
-                                      MiuixTheme.of(context).colors.surface,
-                                    ),
+                                    widget.bandBrush ??
+                                    (useProgressive
+                                        ? LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: [
+                                              surface.withValues(alpha: .3),
+                                              surface.withValues(alpha: 0),
+                                            ],
+                                          )
+                                        : MiuixGlassTopAppBarDefaults.bandBrush(
+                                            surface,
+                                          )),
                               ),
                             ),
                           ],
                         ),
                       );
-                      if (bandHeightFactor >= 1) return band;
-                      return FractionallySizedBox(
-                        alignment: Alignment.topCenter,
-                        heightFactor: bandHeightFactor.clamp(0.0, 1.0),
-                        child: band,
-                      );
+                      if (widget.bandHeightFactor < 1) {
+                        band = FractionallySizedBox(
+                          alignment: Alignment.topCenter,
+                          heightFactor: widget.bandHeightFactor.clamp(0.0, 1.0),
+                          child: band,
+                        );
+                      }
+                      if (useProgressive) {
+                        band = MiuixLayerBackdropCapture(
+                          backdrop: _progressiveBackdrop!,
+                          child: band,
+                        );
+                      }
+                      return band;
                     },
                   ),
                 ),
               ),
               MiuixBlurTopAppBar(
-                title: title,
-                largeTitle: largeTitle,
-                subtitle: subtitle,
-                titleAlpha: titleAlpha,
-                largeTitleBlurRadius: largeTitleBlurRadius,
+                title: widget.title,
+                largeTitle: widget.largeTitle,
+                subtitle: widget.subtitle,
+                titleAlpha: widget.titleAlpha,
+                largeTitleBlurRadius: widget.largeTitleBlurRadius,
                 color: const Color(0x00000000),
-                scrollBehavior: scrollBehavior,
-                defaultWindowInsetsPadding: defaultWindowInsetsPadding,
+                scrollBehavior: widget.scrollBehavior,
+                defaultWindowInsetsPadding: widget.defaultWindowInsetsPadding,
                 navigationIconPadding: 12,
                 actionIconPadding: 12,
                 clipBehavior: Clip.none,
-                navigationIcon: navigationIcon,
-                actions: actions,
-                bottomContent: bottomContent,
+                navigationIcon: widget.navigationIcon,
+                actions: widget.actions,
+                bottomContent: widget.bottomContent,
               ),
             ],
           ),
-        ),
-      );
-    }
+        );
+      },
+    );
+  }
 
-    final state = scrollBehavior?.state;
+  @override
+  Widget build(BuildContext context) {
+    final state = widget.scrollBehavior?.state;
     return state == null
-        ? buildBar(context)
+        ? _buildBar(context)
         : ListenableBuilder(
             listenable: state,
-            builder: (context, _) => buildBar(context),
+            builder: (context, _) => _buildBar(context),
           );
   }
 }
